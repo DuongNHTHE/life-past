@@ -1,0 +1,21 @@
+import {mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import sharp from 'sharp';
+import {InputError} from './session';
+import type {Photo} from './memory-types';
+export const dataRoot=resolve(process.env.STORY_STORAGE_DIR||'.story-data');
+function safe(value:string){if(!/^[a-f\d-]{24,36}$/i.test(value))throw new InputError('ID không hợp lệ');return value;}
+export function imagePath(id:string,variant:string){return join(dataRoot,'photos',safe(id),variant);}
+export function moviePath(id:string){return join(dataRoot,'movies',safe(id)+'.mp4');}
+export async function savePhoto(file:File):Promise<Photo>{
+ if(file.size>20*1024*1024)throw new InputError('Mỗi ảnh tối đa 20 MB.');
+ const original=Buffer.from(await file.arrayBuffer());let metadata:Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
+ try{metadata=await sharp(original,{limitInputPixels:60_000_000}).metadata()}catch{throw new InputError('Không đọc được ảnh.');}
+ if(!['jpeg','png','webp'].includes(metadata.format||''))throw new InputError('Chỉ hỗ trợ JPEG, PNG và WebP.');
+ const id=randomUUID();await mkdir(imagePath(id,''),{recursive:true});
+ try{await Promise.all([writeFile(imagePath(id,'original'),original),sharp(original).rotate().resize({width:1500,height:1500,fit:'inside',withoutEnlargement:true}).webp({quality:86}).toFile(imagePath(id,'preview')),sharp(original).rotate().resize({width:320,height:320,fit:'inside',withoutEnlargement:true}).webp({quality:77}).toFile(imagePath(id,'thumb'))]);return {id,format:metadata.format!,width:metadata.width!,height:metadata.height!};}
+ catch(e){await removePhoto(id);throw e;}
+}
+export async function removePhoto(id:string){await rm(imagePath(id,''),{recursive:true,force:true});}
+export async function readImage(id:string,size:string){return readFile(imagePath(id,['original','preview','thumb'].includes(size)?size:'preview'));}
