@@ -7,4 +7,45 @@ test('undated and partial memories order',()=>{assert.ok(dateKey({year:2023})<da
 
 
 test('legacy and hashed passwords continue working',async()=>{const {hashPassword,verifyPassword}=await import('../src/password');const hash=await hashPassword('memory-pass-123');assert.equal(await verifyPassword('memory-pass-123',hash),true);assert.equal(await verifyPassword('wrong',hash),false);assert.equal(await verifyPassword('legacy','legacy'),true)});
-test('private image storage creates original and previews',async()=>{const {mkdtemp,rm}=await import('node:fs/promises');const {join}=await import('node:path');const {tmpdir}=await import('node:os');const dir=await mkdtemp(join(tmpdir(),'our-story-test-'));process.env.STORY_STORAGE_DIR=dir;try{const {default:sharp}=await import('sharp');const {savePhoto,readImage,removePhoto}=await import('../lib/storage');const input=await sharp({create:{width:24,height:24,channels:3,background:'#c19c9f'}}).png().toBuffer();const photo=await savePhoto(new File([new Uint8Array(input)],'test.png',{type:'image/png'}));assert.deepEqual(await readImage(photo.id,'original'),input);assert.equal((await sharp(await readImage(photo.id,'thumb')).metadata()).format,'webp');await removePhoto(photo.id);await assert.rejects(readImage(photo.id,'preview'));}finally{await rm(dir,{recursive:true,force:true});}});
+test('private image storage creates original and previews',async()=>{const {mkdtemp,rm}=await import('node:fs/promises');const {join}=await import('node:path');const {tmpdir}=await import('node:os');const dir=await mkdtemp(join(tmpdir(),'our-story-test-'));process.env.STORY_STORAGE_DIR=dir;try{const {default:sharp}=await import('sharp');const {savePhoto,readImage,readLocalImage,removePhoto}=await import('../lib/storage');const input=await sharp({create:{width:24,height:24,channels:3,background:'#c19c9f'}}).png().toBuffer();const photo=await savePhoto(new File([new Uint8Array(input)],'test.png',{type:'image/png'}));assert.deepEqual(await readImage(photo.id,'original'),input);assert.equal((await sharp(await readImage(photo.id,'thumb')).metadata()).format,'webp');await removePhoto(photo.id);await assert.rejects(readLocalImage(photo.id,'preview'));}finally{await rm(dir,{recursive:true,force:true});}});
+test('Drive sync verifies all versions before committing and cleaning local files',async()=>{
+ const {transferPhoto}=await import('../lib/photo-transfer');
+ const events:string[]=[];
+ await transferPhoto(async v=>{events.push(v)},async()=>{events.push('commit')},async()=>{events.push('cleanup')});
+ assert.deepEqual(events,['original','preview','thumb','commit','cleanup']);
+});
+test('failed Drive transfer or database commit never cleans local files',async()=>{
+ const {transferPhoto}=await import('../lib/photo-transfer');
+ let deleted=false,committed=false;
+ await assert.rejects(transferPhoto(async v=>{if(v==='preview')throw Error('network')},async()=>{committed=true},async()=>{deleted=true}));
+ assert.equal(committed,false);assert.equal(deleted,false);
+ await assert.rejects(transferPhoto(async()=>{},async()=>{throw Error('database')},async()=>{deleted=true}));
+ assert.equal(deleted,false);
+});
+test('Drive confirmation rejects mismatched checksum, size or ID',async()=>{
+ const {verifyDriveFile}=await import('../lib/google-drive-storage');
+ const {createHash}=await import('node:crypto');
+ const buffer=Buffer.from('private image');const result={id:'id123',size:String(buffer.length),md5Checksum:createHash('md5').update(buffer).digest('hex')};
+ assert.doesNotThrow(()=>verifyDriveFile(result,'id123',buffer));
+ assert.throws(()=>verifyDriveFile({...result,size:'1'},'id123',buffer));
+ assert.throws(()=>verifyDriveFile({...result,md5Checksum:'bad'},'id123',buffer));
+ assert.throws(()=>verifyDriveFile({...result,id:'other'},'id123',buffer));
+});
+test('Drive retry uses preallocated ID and verifies existing uploaded file on conflict',async()=>{
+ const {uploadVerified}=await import('../lib/google-drive-storage');
+ const {createHash}=await import('node:crypto');
+ const bytes=Buffer.from('image bytes');const oldFetch=globalThis.fetch;
+ const keys=['GOOGLE_DRIVE_CLIENT_ID','GOOGLE_DRIVE_CLIENT_SECRET','GOOGLE_DRIVE_REFRESH_TOKEN','GOOGLE_DRIVE_ROOT_FOLDER'];const old=keys.map(k=>process.env[k]);
+ const seen:string[]=[];
+ try{
+  keys.forEach(k=>process.env[k]='test-value');
+  globalThis.fetch=async (url,init)=>{
+   const path=String(url);seen.push(path);
+   if(path.includes('oauth2.googleapis.com'))return Response.json({access_token:'mock-token',expires_in:3600});
+   if(path.includes('/upload/')){assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer mock-token');assert.ok(Buffer.from(init?.body as Uint8Array).includes(Buffer.from('"id":"fixed-id"')));return new Response(null,{status:409});}
+   assert.ok(path.includes('/files/fixed-id'));return Response.json({id:'fixed-id',size:String(bytes.length),md5Checksum:createHash('md5').update(bytes).digest('hex')});
+  };
+  await uploadVerified('fixed-id','photo.jpg','image/jpeg',bytes);
+  assert.equal(seen.length,3);
+ }finally{globalThis.fetch=oldFetch;keys.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i]});}
+});

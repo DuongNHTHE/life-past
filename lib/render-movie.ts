@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {mkdir,writeFile,rm} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import sharp from 'sharp';
-import {dataRoot,imagePath,moviePath} from './storage';
+import {dataRoot,readImage,moviePath} from './storage';
 import {MovieModel} from '@/src/memory-models';
 import {InputError} from './session';
 import type {Scene} from './movie-types';
@@ -17,7 +17,7 @@ export async function renderMovie(id:string,scenes:Scene[],ratio:string, quality
  const base=quality===1080?1080:720;const [w,h]=ratio==='9:16'?[base,Math.round(base*16/9/2)*2]:ratio==='1:1'?[base,base]:[Math.round(base*16/9/2)*2,base];
  try{const segments:string[]=[];for(let i=0;i<scenes.length;i++){const s=scenes[i];const frame=join(dir,'frame'+i+'.jpg'),clip=join(dir,'clip'+i+'.mp4'),speech=join(dir,'speech'+i+'.mp3');const caption=wrap(s.caption,ratio==='9:16'?26:44),font=Math.round(w*.037);
  const svg=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".72"/></linearGradient></defs><rect y="'+Math.round(h*.57)+'" width="'+w+'" height="'+Math.round(h*.43)+'" fill="url(#g)"/>'+((subtitles||!s.photoId)?caption.map((l,j)=>'<text x="'+w/2+'" y="'+(h*.83-(caption.length-j-1)*font*1.45)+'" text-anchor="middle" font-family="sans-serif" font-size="'+font+'" fill="#fff">'+escapeXml(l)+'</text>').join(''):'')+'</svg>');
- const source=s.photoId?sharp(imagePath(s.photoId,'preview')).resize(w,h,{fit:'cover'}):sharp({create:{width:w,height:h,channels:3,background:'#70545b'}});
+ const source=s.photoId?sharp(await readImage(s.photoId,'preview')).resize(w,h,{fit:'cover'}):sharp({create:{width:w,height:h,channels:3,background:'#70545b'}});
  await source.composite([{input:svg}]).jpeg({quality:90}).toFile(frame);const audio=voice!=='none'&&s.caption.trim();if(audio)await narration(s.caption,voice,speech);
  await ffmpeg(['-loop','1','-i',frame,...(audio?['-i',speech,'-af','apad']:['-f','lavfi','-i','anullsrc=r=44100:cl=stereo']),'-t',String(s.seconds),'-vf','zoompan=z=\'min(zoom+0.0006,1.13)\':x=\'iw/2-iw/zoom/2\':y=\'ih/2-ih/zoom/2\':d=1:s='+w+'x'+h+':fps=25,fade=t=in:st=0:d=0.25,fade=t=out:st='+Math.max(0,s.seconds-.25)+':d=0.25','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac','-ar','44100','-ac','2',clip]);segments.push("file 'clip"+i+".mp4'");await MovieModel.updateOne({_id:id},{$set:{progress:Math.round((i+1)/scenes.length*90)}});}
  await writeFile(join(dir,'concat.txt'),segments.join('\n'));const concatenated=music?join(dir,'joined.mp4'):output;await ffmpeg(['-f','concat','-safe','0','-i',join(dir,'concat.txt'),'-c','copy','-movflags','+faststart',concatenated]);

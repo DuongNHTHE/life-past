@@ -2,7 +2,8 @@ import {connectMongo} from '@/src/models';
 import {MemoryModel} from '@/src/memory-models';
 import {InputError} from './session';
 import {validateDate} from './memory-types';
-import {savePhoto,removePhoto} from './storage';
+import {savePhoto} from './storage';
+import {queuePhoto,deleteStoredPhoto} from './photo-sync';
 import type {Photo} from './memory-types';
 export async function ownedMemory(userId:string,id:string){await connectMongo();if(!/^[a-f\d]{24}$/i.test(id))throw new InputError('Không tìm thấy kỷ niệm.',404);const record:any=await MemoryModel.findOne({_id:id,userId}).lean();if(!record)throw new InputError('Không tìm thấy kỷ niệm.',404);return record;}
 export async function writeMemory(request:Request,userId:string,id?:string){
@@ -14,8 +15,8 @@ export async function writeMemory(request:Request,userId:string,id?:string){
  const files=form.getAll('photos').filter((item):item is File=>typeof item!=='string'&&item.size>0);
  if(files.length+kept.length>30||files.reduce((n,f)=>n+f.size,0)>100*1024*1024)throw new InputError('Tối đa 30 ảnh và 100 MB mỗi lần lưu.');
  const added:Photo[]=[];let result;
- try{for(const file of files)added.push(await savePhoto(file));const values={date,content,photos:[...kept,...added]};
+ try{for(const file of files){const photo=await savePhoto(file);added.push(photo);await queuePhoto(userId,photo);}const values={date,content,photos:[...kept,...added]};
  result=existing?await MemoryModel.findOneAndUpdate({_id:id,userId},{$set:values},{new:true}):await MemoryModel.create({...values,userId});if(!result)throw new InputError('Không tìm thấy kỷ niệm.',404);}
- catch(e){await Promise.allSettled(added.map(p=>removePhoto(p.id)));throw e;}
- await Promise.allSettled(old.filter(p=>!kept.some(k=>k.id===p.id)).map(p=>removePhoto(p.id)));return result;
+ catch(e){await Promise.allSettled(added.map(p=>deleteStoredPhoto(p.id)));throw e;}
+ await Promise.allSettled(old.filter(p=>!kept.some(k=>k.id===p.id)).map(p=>deleteStoredPhoto(p.id)));return result;
 }

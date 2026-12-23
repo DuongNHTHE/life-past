@@ -4,6 +4,9 @@ import {randomUUID} from 'node:crypto';
 import sharp from 'sharp';
 import {InputError} from './session';
 import type {Photo} from './memory-types';
+import {connectMongo} from '@/src/models';
+import {PhotoStorage} from '@/src/photo-storage-model';
+import {downloadDriveFile} from './google-drive-storage';
 export const dataRoot=resolve(process.env.STORY_STORAGE_DIR||'.story-data');
 function safe(value:string){if(!/^[a-f\d-]{24,36}$/i.test(value))throw new InputError('ID không hợp lệ');return value;}
 export function imagePath(id:string,variant:string){return join(dataRoot,'photos',safe(id),variant);}
@@ -18,4 +21,6 @@ export async function savePhoto(file:File):Promise<Photo>{
  catch(e){await removePhoto(id);throw e;}
 }
 export async function removePhoto(id:string){await rm(imagePath(id,''),{recursive:true,force:true});}
-export async function readImage(id:string,size:string){return readFile(imagePath(id,['original','preview','thumb'].includes(size)?size:'preview'));}
+export function imageVariant(size:string){return ['original','preview','thumb'].includes(size)?size:'preview';}
+export async function readLocalImage(id:string,size:string){return readFile(imagePath(id,imageVariant(size)));}
+export async function readImage(id:string,size:string){const variant=imageVariant(size);try{return await readLocalImage(id,variant)}catch(e){if(e.code!=='ENOENT')throw e;}await connectMongo();const record:any=await PhotoStorage.findOne({_id:id,status:{$in:['cleanup','synced']},deleteRequested:false}).lean();const fileId=record?.driveIds?.[variant];if(!fileId)throw new InputError('Image file unavailable.',404);return downloadDriveFile(fileId);}

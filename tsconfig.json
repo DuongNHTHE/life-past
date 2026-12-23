@@ -14,7 +14,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "paths": {
-      "@/*": ["./*"]
+      "@/*": [
+        "./*"
+      ]
     },
     "resolveJsonModule": true,
     "isolatedModules": true,
@@ -32,7 +34,8 @@
     "app/**/*.ts",
     "app/**/*.tsx",
     "src/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    "instrumentation.ts"
   ],
   "exclude": [
     "node_modules"

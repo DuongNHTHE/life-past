@@ -7,7 +7,7 @@ Không gian riêng tư lưu kỷ niệm, ảnh và dựng video chuyện tình. 
 - Node.js theo `.nvmrc` hoặc package.json.
 - `npm install` rồi `npm run dev`.
 - Giữ MONGODB_URI (hoặc DATABASE_URL), NEXTAUTH_SECRET, NEXTAUTH_URL và Google OAuth hiện tại trong .env.
-- Ảnh và video lưu tại STORY_STORAGE_DIR (mặc định .story-data), cần volume bền vững và sao lưu cùng MongoDB.
+- Ảnh mới được lưu tạm tại STORY_STORAGE_DIR (mặc định .story-data), sau đó tự động chuyển lên Google Drive. Video MP4 vẫn lưu tại thư mục local. Cần volume bền vững.
 - Khai báo OPENAI_API_KEY và OPENAI_MODEL hoặc GEMINI_API_KEY và GEMINI_MODEL (model hỗ trợ ảnh). AI_PROVIDER chọn openai hoặc gemini; nếu chỉ có Gemini key thì mặc định dùng Gemini. AI chỉ chạy khi người dùng bấm tạo kịch bản; tối đa 50 kỷ niệm, 24 ảnh thumbnail.
 - Cài FFmpeg có libx264, AAC; thêm vào PATH hoặc đặt FFMPEG_PATH. Render chạy trong request trên server Node lâu dài, cần reverse proxy timeout phù hợp. Không dùng triển khai serverless ngắn hạn. Video có thể dựng thủ công khi chưa cấu hình AI.
 - OPENAI_TTS_MODEL tùy chọn, dùng cho giọng đọc (cần OPENAI_API_KEY riêng).
@@ -21,5 +21,16 @@ Không gian riêng tư lưu kỷ niệm, ảnh và dựng video chuyện tình. 
 
 ## Hạn chế của bản triển khai
 
-Storage hiện dùng đĩa local; chưa tích hợp Garage S3. Timeline dùng DOM/CSS và lazy load, chưa benchmark 5.000 ảnh. Render FFmpeg chạy đồng bộ với request và cập nhật tiến độ MongoDB, chưa dùng hàng đợi Redis/BullMQ. Cần triển khai worker riêng khi mở rộng. Nếu server dừng giữa lúc render, job có thể giữ trạng thái processing. AI cần API key hợp lệ và FFmpeg để kiểm thử dựng video thực tế.
+Ảnh dùng Google Drive với local staging; video vẫn lưu local. Chưa tích hợp Garage S3. Timeline dùng DOM/CSS và lazy load, chưa benchmark 5.000 ảnh. Render FFmpeg chạy đồng bộ với request và cập nhật tiến độ MongoDB, chưa dùng hàng đợi Redis/BullMQ. Cần triển khai worker riêng khi mở rộng. Nếu server dừng giữa lúc render, job có thể giữ trạng thái processing. AI cần API key hợp lệ và FFmpeg để kiểm thử dựng video thực tế.
 
+
+## Google Drive photo storage
+
+Cấu hình Drive API và OAuth 2.0 cho tài khoản lưu trữ riêng, với thư mục Drive được tài khoản đó cho phép truy cập. Lấy refresh token offline cho OAuth client (ví dụ OAuth Playground dùng credentials riêng). Điền GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, GOOGLE_DRIVE_REFRESH_TOKEN và GOOGLE_DRIVE_ROOT_FOLDER (ID thư mục, không phải URL) trong .env. Phạm vi drive.file nếu thư mục được cấp quyền cho ứng dụng; scope rộng hơn chỉ khi cần quản trị thư mục đã tồn tại. Không công khai thư mục hoặc tệp. Khởi động lại server sau khi cấu hình.
+
+STORAGE_DRIVER=google_drive (mặc định): tạo tác vụ đồng bộ cho ảnh mới, kể cả khi chưa đủ cấu hình Drive. Worker tự chạy trên Next.js Node server lâu dài, chu kỳ DRIVE_SYNC_INTERVAL_MS (mặc định 15000). Lưu file original/preview/thumb tại local, lưu Drive IDs trước khi upload để retry không tạo bản sao. Xác minh MD5 và dung lượng ba file, ghi trạng thái cleanup vào MongoDB rồi mới xóa local. Nếu lỗi, giữ dữ liệu và retry theo backoff. API ảnh, AI và FFmpeg đọc local trước hoặc Drive khi local không còn. Nếu ảnh bị xóa khỏi kỷ niệm, file Drive được chuyển vào thùng rác theo job. Các ảnh cũ không có job được giữ nguyên local.
+STORAGE_DRIVER=local: lưu các ảnh mới trực tiếp local, không tạo job mới. Các ảnh Drive đã đồng bộ vẫn đọc qua Drive. Không xóa thông tin credentials nếu các ảnh cũ nằm trên Drive.
+
+Collection story_photo_storage gồm trạng thái pending, cleanup, synced, attempts, nextAttemptAt, driveIds, syncedAt và localDeletedAt. Server cần truy cập cùng ổ đĩa staging; thiết kế phù hợp một máy chủ Node lâu dài, không dùng filesystem tạm trên serverless. Khi worker dừng giữa chừng, lease hết hạn sẽ cho phép thử lại. Không thay đổi tài khoản Drive khi vẫn đang dùng file cũ.
+
+Video MP4 chưa tự động chuyển lên Drive; thay đổi lần này chỉ áp dụng ảnh.
