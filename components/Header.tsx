@@ -1,0 +1,4 @@
+'use client';
+import Link from 'next/link';
+import {useSession,signOut} from 'next-auth/react';
+export default function Header({page,onAdd}:{page:string;onAdd?:()=>void}){const {data}=useSession();return <header className="header"><Link href="/timeline" className="brand">♡ our story.</Link><nav><Link className={page==='timeline'?'active':''} href="/timeline">Timeline</Link><Link className={page==='movie'?'active':''} href="/movie">AI Movie</Link></nav><div className="header-actions">{onAdd&&<button className="button" onClick={onAdd}>+ Thêm kỷ niệm</button>}<details className="account"><summary title={data?.user?.email||'Tài khoản'}>{data?.user?.name?.[0]?.toUpperCase()||'♡'}</summary><div><strong>{data?.user?.name||'Tài khoản'}</strong><small>{data?.user?.email}</small><Link href="/settings">Cài đặt tài khoản</Link><button className="text-button" onClick={()=>signOut({callbackUrl:'/'})}>Đăng xuất</button></div></details></div></header>}

@@ -1,49 +1,34 @@
 {
-  "name": "eco-kids-english-3d",
+  "name": "our-story",
   "version": "1.0.0",
   "private": true,
-  "description": "Nen tang hoc tieng Anh Phygital cho tre 3-8 tuoi",
+  "description": "Private memory timeline and story movie",
   "main": "app",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "test": "tsx --test test/app.test.ts",
-    "test:analytics": "node scripts/test-analytics.mjs",
-    "analytics-test-user-return": "node scripts/test-analytics-user-return.mjs",
-    "seed:user": "tsx scripts/seed-users.ts",
-    "db:seed": "tsx prisma/seed.ts",
-    "postinstall": "prisma generate"
+    "typecheck": "tsc --noEmit"
   },
   "engines": {
     "node": "22.14.0"
   },
   "dependencies": {
-    "@next/third-parties": "^16.3.8",
-    "@prisma/client": "6.19.0",
-    "@types/nodemailer": "^8.0.2",
     "dotenv": "^16.4.7",
-    "microsoft-cognitiveservices-speech-sdk": "^1.51.0",
     "mongoose": "^8.9.5",
     "next": "^16.3.3",
     "next-auth": "^4.24.15",
-    "nodemailer": "^7.0.13",
-    "playwright": "^1.63.0",
-    "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "sharp": "^0.35.4",
-    "sonner": "^2.0.8"
+    "sharp": "^0.35.4"
   },
   "devDependencies": {
-    "@types/express": "^5.0.3",
     "@types/node": "^22.20.1",
-    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.1.7",
     "autoprefixer": "^10.4.21",
     "postcss": "^8.5.6",
-    "prisma": "6.19.0",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"
