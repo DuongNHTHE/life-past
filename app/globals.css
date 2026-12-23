@@ -957,6 +957,85 @@ textarea {
 }
 
 /* Account approval */
+.storage-health {
+  display: grid;
+  gap: 18px;
+}
+.storage-health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.storage-health-panel {
+  min-width: 0;
+}
+.storage-health-panel h2 {
+  margin: 0 0 10px;
+}
+.storage-health-panel .section-heading h2 {
+  margin: 0;
+}
+.storage-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.storage-details dt {
+  color: var(--muted);
+}
+.storage-details dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.storage-quota-value {
+  margin: 15px 0;
+}
+.storage-quota-value strong {
+  font:
+    2rem Georgia,
+    serif;
+}
+.storage-progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--accent);
+}
+.storage-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 15px 0;
+}
+.storage-stat {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  padding: 12px;
+  gap: 5px;
+}
+.storage-stat small {
+  color: var(--muted);
+}
+.storage-stat strong {
+  font:
+    1.8rem Georgia,
+    serif;
+}
+@media (max-width: 720px) {
+  .storage-health-grid {
+    grid-template-columns: 1fr;
+  }
+  .storage-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .header nav a[href="/admin/storage"] {
+    display: none;
+  }
+}
 .approval-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

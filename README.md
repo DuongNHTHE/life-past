@@ -43,3 +43,7 @@ Tài khoản đăng ký bằng email/mật khẩu hoặc Google mới có access
 - User chờ duyệt vào /pending, tự kiểm tra quyền mỗi 10 giây. Sau khi được duyệt, mở Timeline.
 - API ảnh, kỷ niệm, timeline, video và các trang bảo vệ đọc lại role và accessStatus từ MongoDB mỗi yêu cầu. Token đã phát hành không cho phép bỏ qua việc thu hồi quyền.
 - Khi cấp hoặc thu hồi, ghi thời gian, ID admin và audit log. Không xóa dữ liệu khi thu hồi quyền.
+
+## Giám sát lưu trữ
+
+Admin mở `/admin/storage` từ menu Lưu trữ. API `GET /api/admin/storage` chỉ dành cho ADMIN, không trả token, secret, ID Drive hay nội dung ảnh. Trang tự cập nhật mỗi phút khi mở; kiểm tra Drive chỉ đọc, cache tối đa 60 giây. Dung lượng là quota tài khoản/đơn vị Google báo, không phải quota riêng của thư mục hoặc Shared Drive. Thống kê phản ánh các job hiện còn trong story_photo_storage, lỗi được phân nhóm. Chưa có cảnh báo nền khi đóng trang hoặc lịch sử kiểm tra.

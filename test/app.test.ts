@@ -242,6 +242,74 @@ test("Drive retry uses preallocated ID and verifies existing uploaded file on co
     });
   }
 });
+test("Drive health handles quota, permissions, and OAuth failures without exposing credentials", async () => {
+  const { probeDriveHealth, parseDriveQuota } = await import(
+    "../lib/google-drive-storage"
+  );
+  assert.deepEqual(parseDriveQuota({ usage: "9", limit: "10" }), {
+    used: 9,
+    limit: 10,
+    remaining: 1,
+  });
+  assert.deepEqual(parseDriveQuota({ usage: "4" }), {
+    used: 4,
+    limit: null,
+    remaining: null,
+  });
+  assert.equal(parseDriveQuota({ usage: "invalid" }), null);
+  const keys = [
+    "GOOGLE_DRIVE_CLIENT_ID",
+    "GOOGLE_DRIVE_CLIENT_SECRET",
+    "GOOGLE_DRIVE_REFRESH_TOKEN",
+    "GOOGLE_DRIVE_ROOT_FOLDER",
+  ];
+  const old = keys.map((key) => process.env[key]);
+  const oldFetch = globalThis.fetch;
+  try {
+    keys.forEach((key) => delete process.env[key]);
+    assert.equal((await probeDriveHealth()).status, "unconfigured");
+    keys.forEach((key) => (process.env[key] = "secret-for-test"));
+    let mode = "healthy";
+    globalThis.fetch = async (url, init) => {
+      const path = String(url);
+      if (path.includes("oauth2.googleapis.com")) {
+        if (mode === "oauth")
+          return Response.json(
+            { error_description: "secret-for-test" },
+            { status: 400 },
+          );
+        return Response.json({
+          access_token: "mock-health-token",
+          expires_in: 3600,
+        });
+      }
+      assert.equal(init?.method || "GET", "GET");
+      if (path.includes("/about?"))
+        return Response.json({
+          storageQuota: { usage: mode === "full" ? "100" : "20", limit: "100" },
+        });
+      return Response.json({
+        mimeType: "application/vnd.google-apps.folder",
+        capabilities: { canAddChildren: mode !== "readonly" },
+      });
+    };
+    assert.equal((await probeDriveHealth()).status, "healthy");
+    mode = "full";
+    assert.equal((await probeDriveHealth()).reason, "quota_full");
+    mode = "readonly";
+    assert.equal((await probeDriveHealth()).reason, "folder_readonly");
+    mode = "oauth";
+    const health = await probeDriveHealth();
+    assert.equal(health.reason, "oauth_failed");
+    assert.ok(!JSON.stringify(health).includes("secret-for-test"));
+  } finally {
+    globalThis.fetch = oldFetch;
+    keys.forEach((key, i) => {
+      if (old[i] === undefined) delete process.env[key];
+      else process.env[key] = old[i];
+    });
+  }
+});
 test("new and legacy non-admin accounts are pending by default", async () => {
   const { canAccess, accessStatus, isAdmin } = await import("../lib/access");
   for (const role of ["PARENT", "TEACHER", "SCHOOL_ADMIN", "USER"]) {
