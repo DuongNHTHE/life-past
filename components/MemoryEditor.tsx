@@ -1,6 +1,11 @@
-'use client';
-import { useEffect, useState, useRef, FormEvent } from 'react';
-import { Memory, Photo, photoUrl } from '@/lib/memory-types';
+"use client";
+import { useEffect, useState, useRef, FormEvent } from "react";
+import { Memory, Photo, dateLabel, photoUrl } from "@/lib/memory-types";
+import {
+  buildMemoryForm,
+  MAX_PHOTOS_PER_MEMORY,
+  validatePhotoBatch,
+} from "@/lib/photo-upload";
 export default function MemoryEditor({
   memory,
   onClose,
@@ -11,17 +16,17 @@ export default function MemoryEditor({
   onSaved: () => void;
 }) {
   const [date, setDate] = useState(memory?.date || {}),
-    [content, setContent] = useState(memory?.content || ''),
+    [content, setContent] = useState(memory?.content || ""),
     [kept, setKept] = useState<Photo[]>(memory?.photos || []),
     [files, setFiles] = useState<{ file: File; url: string }[]>([]),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState("");
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
+      if (e.key === "Escape" && !busy) onClose();
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
   }, [busy, onClose]);
   const fileRef = useRef(files);
   fileRef.current = files;
@@ -32,12 +37,18 @@ export default function MemoryEditor({
     [],
   );
   function add(list: FileList | null) {
-    if (!list) return;
+    if (!list || busy) return;
     const next = Array.from(list);
-    if (kept.length + files.length + next.length > 30) {
-      setError('Tối đa 30 ảnh.');
+    try {
+      validatePhotoBatch(
+        [...files.map((entry) => entry.file), ...next],
+        kept.length,
+      );
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Không thể thêm ảnh.");
       return;
     }
+    setError("");
     setFiles((prev) => [
       ...prev,
       ...next.map((file) => ({ file, url: URL.createObjectURL(file) })),
@@ -50,17 +61,23 @@ export default function MemoryEditor({
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError("");
     try {
-      const data = new FormData();
-      data.set('date', JSON.stringify(date));
-      data.set('content', content);
-      data.set('retain', JSON.stringify(kept.map((p) => p.id)));
-      files.forEach((x) => data.append('photos', x.file));
-      const res = await fetch(memory ? '/api/memories/' + memory._id : '/api/memories', {
-        method: memory ? 'PATCH' : 'POST',
-        body: data,
-      });
+      const selectedFiles = files.map((entry) => entry.file);
+      validatePhotoBatch(selectedFiles, kept.length);
+      const data = buildMemoryForm(
+        date,
+        content,
+        kept.map((p) => p.id),
+        selectedFiles,
+      );
+      const res = await fetch(
+        memory ? "/api/memories/" + memory._id : "/api/memories",
+        {
+          method: memory ? "PATCH" : "POST",
+          body: data,
+        },
+      );
       if (!res.ok) throw Error((await res.json()).error);
       files.forEach((x) => URL.revokeObjectURL(x.url));
       onSaved();
@@ -82,13 +99,42 @@ export default function MemoryEditor({
         <div className="modal-heading">
           <div>
             <p className="eyebrow">CHUYỆN CỦA CHÚNG MÌNH</p>
-            <h2>{memory ? 'Sửa kỷ niệm' : 'Lưu một khoảnh khắc'}</h2>
+            <h2>{memory ? "Sửa kỷ niệm" : "Lưu một khoảnh khắc"}</h2>
           </div>
-          <button className="icon-button" onClick={close} disabled={busy} aria-label="Đóng">
+          <button
+            className="icon-button"
+            onClick={close}
+            disabled={busy}
+            aria-label="Đóng"
+          >
             ×
           </button>
         </div>
         <form onSubmit={save}>
+          <label>
+            Ngày tháng năm dùng chung <small>(không bắt buộc)</small>
+          </label>
+          <div className="date-fields">
+            {(["day", "month", "year"] as const).map((k, i) => (
+              <label key={k}>
+                {["Ngày", "Tháng", "Năm"][i]}
+                <input
+                  type="number"
+                  disabled={busy}
+                  min={1}
+                  max={[31, 12, 9999][i]}
+                  value={date[k] ?? ""}
+                  placeholder={["DD", "MM", "YYYY"][i]}
+                  onChange={(e) =>
+                    setDate({
+                      ...date,
+                      [k]: e.target.value ? Number(e.target.value) : undefined,
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
           <label
             className="dropzone"
             onDragOver={(e) => e.preventDefault()}
@@ -98,35 +144,65 @@ export default function MemoryEditor({
             }}
           >
             <span className="upload-icon">＋</span>
-            <strong>Thêm ảnh hoặc kéo thả vào đây</strong>
-            <small>JPEG, PNG, WebP · tối đa 20 MB/ảnh</small>
+            <strong>Chọn nhiều ảnh hoặc kéo thả cả nhóm ảnh vào đây</strong>
+            <small>
+              JPEG, PNG, WebP · tối đa 30 ảnh, 20 MB/ảnh, 100 MB/lần lưu
+            </small>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
+              disabled={busy}
               onChange={(e) => {
                 add(e.target.files);
-                e.target.value = '';
+                e.target.value = "";
               }}
             />
           </label>
+          <div className="upload-summary" aria-live="polite">
+            <strong>
+              {kept.length + files.length}/{MAX_PHOTOS_PER_MEMORY} ảnh
+            </strong>
+            <span>
+              {files.length > 0
+                ? files.length +
+                  " ảnh mới · " +
+                  (
+                    files.reduce((n, entry) => n + entry.file.size, 0) /
+                    1024 /
+                    1024
+                  ).toFixed(1) +
+                  " MB"
+                : "Chưa chọn ảnh mới"}
+            </span>
+            <small>
+              Tất cả ảnh trong kỷ niệm này dùng chung thời gian:{" "}
+              {dateLabel(date)}
+            </small>
+          </div>
           <div className="thumb-grid">
             {kept.map((p, i) => (
               <div key={p.id}>
-                <img src={photoUrl(p.id, 'thumb')} alt="Ảnh kỷ niệm" />
+                <img src={photoUrl(p.id, "thumb")} alt="Ảnh kỷ niệm" />
                 <button
                   type="button"
                   onClick={() => setKept(kept.filter((x) => x.id !== p.id))}
                   aria-label="Xóa ảnh"
+                  disabled={busy}
                 >
                   ×
                 </button>
                 {i > 0 && (
                   <button
                     className="move"
+                    disabled={busy}
                     type="button"
                     onClick={() =>
-                      setKept((a) => a.map((x, j) => (j === i - 1 ? a[i] : j === i ? a[i - 1] : x)))
+                      setKept((a) =>
+                        a.map((x, j) =>
+                          j === i - 1 ? a[i] : j === i ? a[i - 1] : x,
+                        ),
+                      )
                     }
                   >
                     ←
@@ -144,16 +220,20 @@ export default function MemoryEditor({
                     setFiles(files.filter((y) => y.url !== x.url));
                   }}
                   aria-label="Xóa ảnh"
+                  disabled={busy}
                 >
                   ×
                 </button>
                 {i > 0 && (
                   <button
                     className="move"
+                    disabled={busy}
                     type="button"
                     onClick={() =>
                       setFiles((a) =>
-                        a.map((x, j) => (j === i - 1 ? a[i] : j === i ? a[i - 1] : x)),
+                        a.map((x, j) =>
+                          j === i - 1 ? a[i] : j === i ? a[i - 1] : x,
+                        ),
                       )
                     }
                   >
@@ -164,29 +244,10 @@ export default function MemoryEditor({
             ))}
           </div>
           <label>
-            Thời gian <small>(có thể để trống)</small>
-          </label>
-          <div className="date-fields">
-            {(['day', 'month', 'year'] as const).map((k, i) => (
-              <label key={k}>
-                {['Ngày', 'Tháng', 'Năm'][i]}
-                <input
-                  type="number"
-                  min={1}
-                  max={[31, 12, 9999][i]}
-                  value={date[k] ?? ''}
-                  placeholder={['DD', 'MM', 'YYYY'][i]}
-                  onChange={(e) =>
-                    setDate({ ...date, [k]: e.target.value ? Number(e.target.value) : undefined })
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          <label>
             Câu chuyện
             <textarea
               rows={4}
+              disabled={busy}
               maxLength={20000}
               placeholder="Hôm đó, chúng mình…"
               value={content}
@@ -195,11 +256,20 @@ export default function MemoryEditor({
           </label>
           {error && <p className="error">{error}</p>}
           <div className="modal-actions">
-            <button className="button secondary" type="button" disabled={busy} onClick={close}>
+            <button
+              className="button secondary"
+              type="button"
+              disabled={busy}
+              onClick={close}
+            >
               Hủy
             </button>
             <button className="button" disabled={busy}>
-              {busy ? 'Đang lưu…' : 'Lưu kỷ niệm'}
+              {busy
+                ? "Đang lưu…"
+                : files.length
+                  ? "Lưu " + files.length + " ảnh"
+                  : "Lưu kỷ niệm"}
             </button>
           </div>
         </form>

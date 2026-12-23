@@ -49,7 +49,7 @@ h1,
 h2,
 h3,
 .brand {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-weight: normal;
   line-height: 1.13;
 }
@@ -276,7 +276,7 @@ small,
   user-select: none;
 }
 .timeline-track:before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   right: 0;
@@ -477,7 +477,7 @@ label {
   font-size: 13px;
   font-weight: 600;
 }
-input:not([type='checkbox']):not([type='range']),
+input:not([type="checkbox"]):not([type="range"]),
 textarea,
 select {
   border: 1px solid var(--border);
@@ -518,6 +518,26 @@ textarea {
 .upload-icon {
   color: var(--accent);
   font-size: 30px;
+}
+.upload-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.upload-summary strong {
+  color: var(--accent);
+}
+.upload-summary span,
+.upload-summary small {
+  color: var(--muted);
+}
+.upload-summary small {
+  flex-basis: 100%;
 }
 .thumb-grid {
   display: grid;
@@ -681,7 +701,8 @@ textarea {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at top, #edd1cc, transparent 65%), var(--bg);
+  background:
+    radial-gradient(ellipse at top, #edd1cc, transparent 65%), var(--bg);
   padding: 20px;
 }
 .login-panel {
@@ -1025,7 +1046,7 @@ textarea {
   .approval-filters {
     grid-template-columns: 1fr;
   }
-  .header nav a[href='/admin/users'] {
+  .header nav a[href="/admin/users"] {
     display: none;
   }
   .approval-table td,
