@@ -19,6 +19,11 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   avatar: String,
   role: { type: String, enum: ['ADMIN', 'PARENT', 'TEACHER', 'SCHOOL_ADMIN'], default: 'PARENT' },
+  accessStatus: { type: String, enum: ['pending', 'approved', 'revoked'], default: 'pending', index: true },
+  accessGrantedAt: Date,
+  accessGrantedBy: String,
+  accessRevokedAt: Date,
+  accessRevokedBy: String,
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
 }, { collection: 'users' });

@@ -34,3 +34,12 @@ STORAGE_DRIVER=local: lưu các ảnh mới trực tiếp local, không tạo jo
 Collection story_photo_storage gồm trạng thái pending, cleanup, synced, attempts, nextAttemptAt, driveIds, syncedAt và localDeletedAt. Server cần truy cập cùng ổ đĩa staging; thiết kế phù hợp một máy chủ Node lâu dài, không dùng filesystem tạm trên serverless. Khi worker dừng giữa chừng, lease hết hạn sẽ cho phép thử lại. Không thay đổi tài khoản Drive khi vẫn đang dùng file cũ.
 
 Video MP4 chưa tự động chuyển lên Drive; thay đổi lần này chỉ áp dụng ảnh.
+## Quyền truy cập
+
+Tài khoản đăng ký bằng email/mật khẩu hoặc Google mới có accessStatus=pending. Admin có role=ADMIN luôn được truy cập; các tài khoản khác, kể cả tài khoản cũ chưa có accessStatus, phải được cấp quyền. Admin chỉ quản lý quyền tài khoản; mọi tài khoản được duyệt chỉ xem và thao tác dữ liệu của chính mình.
+
+- Đăng nhập bằng một tài khoản ADMIN hiện có rồi mở /admin/users để duyệt hoặc thu hồi.
+- Nếu chưa có admin, đăng ký tài khoản muốn dùng làm admin rồi chạy trên máy chủ: npm run admin:grant -- your-email@example.com . Lệnh này chỉ cập nhật tài khoản đã tồn tại; không tạo admin tự động khi đăng ký.
+- User chờ duyệt vào /pending, tự kiểm tra quyền mỗi 10 giây. Sau khi được duyệt, mở Timeline.
+- API ảnh, kỷ niệm, timeline, video và các trang bảo vệ đọc lại role và accessStatus từ MongoDB mỗi yêu cầu. Token đã phát hành không cho phép bỏ qua việc thu hồi quyền.
+- Khi cấp hoặc thu hồi, ghi thời gian, ID admin và audit log. Không xóa dữ liệu khi thu hồi quyền.

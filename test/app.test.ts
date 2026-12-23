@@ -49,3 +49,18 @@ test('Drive retry uses preallocated ID and verifies existing uploaded file on co
   assert.equal(seen.length,3);
  }finally{globalThis.fetch=oldFetch;keys.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i]});}
 });
+test('new and legacy non-admin accounts are pending by default',async()=>{
+ const {canAccess,accessStatus,isAdmin}=await import('../lib/access');
+ for(const role of ['PARENT','TEACHER','SCHOOL_ADMIN','USER']){assert.equal(accessStatus({role}),'pending');assert.equal(canAccess({role}),false);assert.equal(isAdmin({role}),false);}
+ assert.equal(canAccess(null),false);
+ assert.equal(canAccess({role:'PARENT',accessStatus:'pending'}),false);
+ assert.equal(canAccess({role:'PARENT',accessStatus:'invalid'}),false);
+});
+test('approval grants content access, revocation removes it, and admin management stays exclusive',async()=>{
+ const {canAccess,isAdmin,accessStatus,accessTarget}=await import('../lib/access');
+ const user={id:'u',name:'Name',email:'u@example.test',role:'PARENT',accessStatus:'pending'};
+ assert.equal(accessTarget(user),'/pending');
+ user.accessStatus='approved';assert.equal(canAccess(user),true);assert.equal(isAdmin(user),false);assert.equal(accessTarget(user),'/timeline');
+ user.accessStatus='revoked';assert.equal(canAccess(user),false);assert.equal(accessTarget(user),'/pending');
+ assert.equal(canAccess({role:'ADMIN',accessStatus:'pending'}),true);assert.equal(isAdmin({role:'ADMIN'}),true);assert.equal(accessStatus({role:'ADMIN'}),'approved');
+});

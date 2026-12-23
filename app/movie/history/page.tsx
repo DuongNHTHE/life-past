@@ -1,2 +1,3 @@
 import {redirect} from 'next/navigation';
-export default function History(){redirect('/movie#history')}
+import {requireOwner} from '@/lib/session';
+export default async function History(){await requireOwner();redirect('/movie#history')}

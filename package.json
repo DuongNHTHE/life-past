@@ -9,7 +9,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "tsx --test test/app.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "admin:grant": "tsx scripts/grant-admin.ts"
   },
   "engines": {
     "node": "22.14.0"

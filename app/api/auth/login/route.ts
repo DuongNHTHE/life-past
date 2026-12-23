@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectMongo, User } from '../../../../src/models';
 import { verifyPassword } from '../../../../src/password';
+import {accessStatus,canAccess} from '@/lib/access';
 
 export async function POST(request: Request) {
   try {
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
       id: String(user._id || user.id),
       email: user.email,
       name: user.name,
-      role: user.role,
+      role: user.role, accessStatus: accessStatus(user), canAccess: canAccess(user),
     };
 
     return NextResponse.json({ success: true, message: 'Đăng nhập thành công.', user: safeUser });

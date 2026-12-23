@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       password: await hashPassword(password),
       name: username,
       role: 'PARENT',
+      accessStatus: 'pending',
       updatedAt: new Date(),
     });
 
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
       request,
     });
 
-    return NextResponse.json({ success: true, message: 'Đăng ký thành công. Bạn có thể đăng nhập ngay.' }, { status: 201 });
+    return NextResponse.json({ success: true, message: 'Đăng ký thành công. Đăng nhập để xem trạng thái chờ admin cấp quyền.' }, { status: 201 });
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 11000) {
       return NextResponse.json({

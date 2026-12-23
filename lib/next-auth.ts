@@ -58,7 +58,7 @@ export const authOptions: NextAuthOptions = {
         });
         return true;
       }
-      if (!user.email) return false;
+      if (!user.email || (profile as {email_verified?:boolean})?.email_verified !== true) return false;
 
       await connectMongo();
       const email = user.email.trim().toLowerCase();
@@ -86,6 +86,7 @@ export const authOptions: NextAuthOptions = {
         name: googleName,
         avatar: user.image || '',
         role: 'PARENT',
+        accessStatus: 'pending',
         updatedAt: new Date(),
       });
       (user as any).id = String(created._id || created.id);

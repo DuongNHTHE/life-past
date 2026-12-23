@@ -1,3 +1,4 @@
-import {requireOwner} from '@/lib/session';
+import {requireAccount} from '@/lib/session';
+import {isAdmin} from '@/lib/access';
 import Timeline from '@/components/Timeline';
-export default async function Page(){await requireOwner();return <Timeline/>}
+export default async function Page(){const account=await requireAccount();return <Timeline isAdmin={isAdmin(account)}/>}

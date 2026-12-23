@@ -35,7 +35,8 @@
     "app/**/*.tsx",
     "src/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "instrumentation.ts"
+    "instrumentation.ts",
+    "scripts/**/*.ts"
   ],
   "exclude": [
     "node_modules"

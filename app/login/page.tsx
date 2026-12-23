@@ -10,7 +10,7 @@ export default function Login() {
     async function submit(e: FormEvent) {
         e.preventDefault(); setBusy(true); setMessage('');
         try {
-            if (register) { const res = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: identifier, email, password }) }); const data = await res.json(); if (!res.ok) throw Error(data.message); setRegister(false); setIdentifier(email); setPassword(''); setMessage('Đăng ký thành công. Hãy đăng nhập.'); }
+            if (register) { const res = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: identifier, email, password }) }); const data = await res.json(); if (!res.ok) throw Error(data.message); setRegister(false); setIdentifier(email); setPassword(''); setMessage('Đăng ký thành công. Hãy đăng nhập và chờ admin cấp quyền.'); }
             else { const res = await signIn('credentials', { identifier, password, redirect: false }); if (!res?.ok) throw Error('Email, tên đăng nhập hoặc mật khẩu chưa đúng.'); router.replace('/timeline'); router.refresh(); }
         }
         catch (e) { setMessage(e instanceof Error ? e.message : 'Đã xảy ra lỗi.') } finally { setBusy(false) }
