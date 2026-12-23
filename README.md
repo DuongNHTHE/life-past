@@ -23,7 +23,6 @@ Không gian riêng tư lưu kỷ niệm, ảnh và dựng video chuyện tình. 
 
 Ảnh dùng Google Drive với local staging; video vẫn lưu local. Chưa tích hợp Garage S3. Timeline dùng DOM/CSS và lazy load, chưa benchmark 5.000 ảnh. Render FFmpeg chạy đồng bộ với request và cập nhật tiến độ MongoDB, chưa dùng hàng đợi Redis/BullMQ. Cần triển khai worker riêng khi mở rộng. Nếu server dừng giữa lúc render, job có thể giữ trạng thái processing. AI cần API key hợp lệ và FFmpeg để kiểm thử dựng video thực tế.
 
-
 ## Google Drive photo storage
 
 Cấu hình Drive API và OAuth 2.0 cho tài khoản lưu trữ riêng, với thư mục Drive được tài khoản đó cho phép truy cập. Lấy refresh token offline cho OAuth client (ví dụ OAuth Playground dùng credentials riêng). Điền GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, GOOGLE_DRIVE_REFRESH_TOKEN và GOOGLE_DRIVE_ROOT_FOLDER (ID thư mục, không phải URL) trong .env. Phạm vi drive.file nếu thư mục được cấp quyền cho ứng dụng; scope rộng hơn chỉ khi cần quản trị thư mục đã tồn tại. Không công khai thư mục hoặc tệp. Khởi động lại server sau khi cấu hình.
@@ -34,6 +33,7 @@ STORAGE_DRIVER=local: lưu các ảnh mới trực tiếp local, không tạo jo
 Collection story_photo_storage gồm trạng thái pending, cleanup, synced, attempts, nextAttemptAt, driveIds, syncedAt và localDeletedAt. Server cần truy cập cùng ổ đĩa staging; thiết kế phù hợp một máy chủ Node lâu dài, không dùng filesystem tạm trên serverless. Khi worker dừng giữa chừng, lease hết hạn sẽ cho phép thử lại. Không thay đổi tài khoản Drive khi vẫn đang dùng file cũ.
 
 Video MP4 chưa tự động chuyển lên Drive; thay đổi lần này chỉ áp dụng ảnh.
+
 ## Quyền truy cập
 
 Tài khoản đăng ký bằng email/mật khẩu hoặc Google mới có accessStatus=pending. Admin có role=ADMIN luôn được truy cập; các tài khoản khác, kể cả tài khoản cũ chưa có accessStatus, phải được cấp quyền. Admin chỉ quản lý quyền tài khoản; mọi tài khoản được duyệt chỉ xem và thao tác dữ liệu của chính mình.

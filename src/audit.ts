@@ -18,9 +18,11 @@ export type AuditEntry = {
 
 function getClientIp(request?: Request) {
   if (!request) return undefined;
-  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')
-    || undefined;
+  return (
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip') ||
+    undefined
+  );
 }
 
 export async function writeAuditLog(entry: AuditEntry) {

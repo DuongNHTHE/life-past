@@ -20,13 +20,19 @@ export const authOptions: NextAuthOptions = {
         password: { label: 'Mật khẩu', type: 'password' },
       },
       async authorize(credentials) {
-        const identifier = String(credentials?.identifier || credentials?.email || '').trim().toLowerCase();
+        const identifier = String(credentials?.identifier || credentials?.email || '')
+          .trim()
+          .toLowerCase();
         if (!identifier || !credentials?.password) return null;
 
         await connectMongo();
         const lookup = identifier.includes('@') ? { email: identifier } : { username: identifier };
         const user: any = await User.findOne(lookup).lean();
-        if (!user || !user.password || !(await verifyPassword(String(credentials.password), user.password))) {
+        if (
+          !user ||
+          !user.password ||
+          !(await verifyPassword(String(credentials.password), user.password))
+        ) {
           await writeAuditLog({
             action: 'LOGIN_FAILURE',
             resource: 'AUTH_SESSION',
@@ -58,7 +64,8 @@ export const authOptions: NextAuthOptions = {
         });
         return true;
       }
-      if (!user.email || (profile as {email_verified?:boolean})?.email_verified !== true) return false;
+      if (!user.email || (profile as { email_verified?: boolean })?.email_verified !== true)
+        return false;
 
       await connectMongo();
       const email = user.email.trim().toLowerCase();
@@ -68,7 +75,13 @@ export const authOptions: NextAuthOptions = {
       if (existing) {
         await User.updateOne(
           { _id: existing._id },
-          { $set: { name: googleName, avatar: user.image || existing.avatar || '', updatedAt: new Date() } }
+          {
+            $set: {
+              name: googleName,
+              avatar: user.image || existing.avatar || '',
+              updatedAt: new Date(),
+            },
+          },
         );
         (user as any).id = String(existing._id || existing.id);
         (user as any).role = existing.role || 'PARENT';
@@ -103,7 +116,7 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.role = (user as any).role || 'PARENT';
-          token.image = user.image || null;
+        token.image = user.image || null;
       }
       return token;
     },
@@ -111,7 +124,7 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         (session.user as any).id = String(token.id || '');
         (session.user as any).role = String(token.role || 'PARENT');
-          (session.user as any).image = token.image || null;
+        (session.user as any).image = token.image || null;
       }
       return session;
     },
