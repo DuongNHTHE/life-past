@@ -166,13 +166,13 @@ export default function MemoryEditor({
             <span>
               {files.length > 0
                 ? files.length +
-                  " ảnh mới · " +
-                  (
-                    files.reduce((n, entry) => n + entry.file.size, 0) /
-                    1024 /
-                    1024
-                  ).toFixed(1) +
-                  " MB"
+                " ảnh mới · " +
+                (
+                  files.reduce((n, entry) => n + entry.file.size, 0) /
+                  1024 /
+                  1024
+                ).toFixed(1) +
+                " MB"
                 : "Chưa chọn ảnh mới"}
             </span>
             <small>

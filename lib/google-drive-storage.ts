@@ -69,21 +69,21 @@ export async function uploadVerified(id: string, name: string, mimeType: string,
   const body = Buffer.concat([
     Buffer.from(
       '--' +
-        boundary +
-        '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
-        JSON.stringify(metadata) +
-        '\r\n--' +
-        boundary +
-        '\r\nContent-Type: ' +
-        mimeType +
-        '\r\n\r\n',
+      boundary +
+      '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+      JSON.stringify(metadata) +
+      '\r\n--' +
+      boundary +
+      '\r\nContent-Type: ' +
+      mimeType +
+      '\r\n\r\n',
     ),
     bytes,
     Buffer.from('\r\n--' + boundary + '--\r\n'),
   ]);
   const r = await request(
     UPLOAD +
-      '/files?uploadType=multipart&supportsAllDrives=true&fields=id,size,md5Checksum,trashed',
+    '/files?uploadType=multipart&supportsAllDrives=true&fields=id,size,md5Checksum,trashed',
     {
       method: 'POST',
       headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
@@ -95,9 +95,9 @@ export async function uploadVerified(id: string, name: string, mimeType: string,
   if (r.status !== 409 && !r.ok) throw Error('Drive upload failed (HTTP ' + r.status + ').');
   const check = await request(
     DRIVE +
-      '/files/' +
-      encodeURIComponent(id) +
-      '?supportsAllDrives=true&fields=id,size,md5Checksum,trashed',
+    '/files/' +
+    encodeURIComponent(id) +
+    '?supportsAllDrives=true&fields=id,size,md5Checksum,trashed',
   );
   if (!check.ok) throw Error('Drive verification failed (HTTP ' + check.status + ').');
   verifyDriveFile(await check.json(), id, bytes);
