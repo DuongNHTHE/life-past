@@ -34,32 +34,35 @@ export async function savePhoto(file: File): Promise<Photo> {
   }
   if (!["jpeg", "png", "webp"].includes(metadata.format || ""))
     throw new InputError("Chỉ hỗ trợ JPEG, PNG và WebP.");
+  function renderWebp(size: number, quality: number) {
+    return sharp(original, { limitInputPixels: 60_000_000 })
+      .rotate()
+      .resize({
+        width: size,
+        height: size,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({ quality })
+      .toBuffer();
+  }
+
+  let preview: Buffer, thumb: Buffer;
+  try {
+    [preview, thumb] = await Promise.all([
+      renderWebp(1500, 86),
+      renderWebp(320, 77),
+    ]);
+  } catch {
+    throw new InputError("Không đọc được ảnh. Hãy chọn lại ảnh hoặc xuất lại tệp ảnh.");
+  }
+
   const id = randomUUID();
   await mkdir(imagePath(id, ""), { recursive: true });
   try {
-    await Promise.all([
-      writeFile(imagePath(id, "original"), original),
-      sharp(original)
-        .rotate()
-        .resize({
-          width: 1500,
-          height: 1500,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp({ quality: 86 })
-        .toFile(imagePath(id, "preview")),
-      sharp(original)
-        .rotate()
-        .resize({
-          width: 320,
-          height: 320,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp({ quality: 77 })
-        .toFile(imagePath(id, "thumb")),
-    ]);
+    await writeFile(imagePath(id, "original"), original);
+    await writeFile(imagePath(id, "preview"), preview);
+    await writeFile(imagePath(id, "thumb"), thumb);
     return {
       id,
       format: metadata.format!,

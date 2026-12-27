@@ -114,6 +114,14 @@ test("private image storage creates original and previews", async () => {
       "webp",
     );
     await removePhoto(photo.id);
+
+    // A truncated PNG can pass metadata inspection but fail during pixel decode.
+    const truncated = input.subarray(0, input.length - 25);
+    assert.equal((await sharp(truncated).metadata()).format, "png");
+    await assert.rejects(
+      savePhoto(new File([new Uint8Array(truncated)], "broken.png")),
+      { status: 400, message: /Không đọc được ảnh/ },
+    );
     await assert.rejects(readLocalImage(photo.id, "preview"));
   } finally {
     await rm(dir, { recursive: true, force: true });
