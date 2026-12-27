@@ -78,7 +78,12 @@ export default function MemoryEditor({
           body: data,
         },
       );
-      if (!res.ok) throw Error((await res.json()).error);
+      if (res.status === 413)
+        throw Error("Tổng dung lượng ảnh vượt giới hạn tải lên. Hãy chọn ít ảnh hơn hoặc giảm dung lượng ảnh.");
+      if (!res.ok) {
+        const result = await res.json().catch(() => null);
+        throw Error(result?.error || "Không thể lưu kỷ niệm. Vui lòng thử lại.");
+      }
       files.forEach((x) => URL.revokeObjectURL(x.url));
       onSaved();
     } catch (e) {
