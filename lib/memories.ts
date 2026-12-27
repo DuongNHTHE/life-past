@@ -3,7 +3,7 @@ import { MemoryModel } from "@/src/memory-models";
 import { InputError } from "./session";
 import { validateDate } from "./memory-types";
 import { savePhoto } from "./storage";
-import { queuePhoto, deleteStoredPhoto } from "./photo-sync";
+import { queuePhoto, deleteStoredPhoto, savePhotoToDrive } from "./photo-sync";
 import type { Photo } from "./memory-types";
 import { getUploadedPhotos, validatePhotoBatch } from "./photo-upload";
 export async function ownedMemory(userId: string, id: string) {
@@ -56,9 +56,13 @@ export async function writeMemory(
   let result;
   try {
     for (const file of files) {
-      const photo = await savePhoto(file);
-      added.push(photo);
-      await queuePhoto(userId, photo);
+      if (process.env.VERCEL === "1") {
+        added.push(await savePhotoToDrive(userId, file));
+      } else {
+        const photo = await savePhoto(file);
+        added.push(photo);
+        await queuePhoto(userId, photo);
+      }
     }
     const values = { date, content, photos: [...kept, ...added] };
     result = existing

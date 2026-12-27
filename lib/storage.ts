@@ -20,7 +20,7 @@ export function imagePath(id: string, variant: string) {
 export function moviePath(id: string) {
   return join(dataRoot, "movies", safe(id) + ".mp4");
 }
-export async function savePhoto(file: File): Promise<Photo> {
+export async function preparePhoto(file: File) {
   if (file.size > MAX_PHOTO_BYTES)
     throw new InputError("Mỗi ảnh tối đa 20 MB.");
   const original = Buffer.from(await file.arrayBuffer());
@@ -57,18 +57,24 @@ export async function savePhoto(file: File): Promise<Photo> {
     throw new InputError("Không đọc được ảnh. Hãy chọn lại ảnh hoặc xuất lại tệp ảnh.");
   }
 
-  const id = randomUUID();
+  const photo: Photo = {
+    id: randomUUID(),
+    format: metadata.format!,
+    width: metadata.width!,
+    height: metadata.height!,
+  };
+  return { photo, bytes: { original, preview, thumb } };
+}
+
+export async function savePhoto(file: File): Promise<Photo> {
+  const { photo, bytes } = await preparePhoto(file);
+  const { id } = photo;
   await mkdir(imagePath(id, ""), { recursive: true });
   try {
-    await writeFile(imagePath(id, "original"), original);
-    await writeFile(imagePath(id, "preview"), preview);
-    await writeFile(imagePath(id, "thumb"), thumb);
-    return {
-      id,
-      format: metadata.format!,
-      width: metadata.width!,
-      height: metadata.height!,
-    };
+    await writeFile(imagePath(id, "original"), bytes.original);
+    await writeFile(imagePath(id, "preview"), bytes.preview);
+    await writeFile(imagePath(id, "thumb"), bytes.thumb);
+    return photo;
   } catch (e) {
     await removePhoto(id);
     throw e;

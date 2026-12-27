@@ -13,6 +13,12 @@ export function driveConfigured() {
 export function driveEnabled() {
   return process.env.STORAGE_DRIVER !== "local";
 }
+export class DriveOAuthError extends Error {
+  constructor(public readonly status: number, public readonly code: string) {
+    super("Drive OAuth refresh failed (HTTP " + status + ", " + code + ").");
+  }
+}
+
 async function accessToken(force = false) {
   if (!driveConfigured())
     throw Error("Google Drive storage credentials are incomplete.");
@@ -28,7 +34,12 @@ async function accessToken(force = false) {
     }),
     signal: AbortSignal.timeout(30_000),
   });
-  if (!r.ok) throw Error("Drive OAuth refresh failed (HTTP " + r.status + ").");
+  if (!r.ok) {
+    const data = await r.json().catch(() => null);
+    const code = ["invalid_client", "invalid_grant", "unauthorized_client", "invalid_request"]
+      .includes(data?.error) ? data.error : "unknown";
+    throw new DriveOAuthError(r.status, code);
+  }
   const data = await r.json();
   if (!data.access_token)
     throw Error("Drive OAuth response did not contain a token.");

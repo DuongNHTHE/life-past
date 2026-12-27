@@ -6,10 +6,12 @@ import {
   allocateDriveIds,
   driveConfigured,
   driveEnabled,
+  DriveOAuthError,
   trashDriveFile,
   uploadVerified,
 } from './google-drive-storage';
-import { readLocalImage, removePhoto } from './storage';
+import { preparePhoto, readLocalImage, removePhoto } from './storage';
+import { InputError } from './session';
 import type { Photo } from './memory-types';
 import { PHOTO_VARIANTS as VARIANTS, transferPhoto } from './photo-transfer';
 export function retryDelay(attempt: number) {
@@ -25,6 +27,44 @@ export async function queuePhoto(userId: string, p: Photo) {
     nextAttemptAt: new Date(Date.now() + 5000),
   });
 }
+export async function savePhotoToDrive(userId: string, file: File): Promise<Photo> {
+  if (!driveEnabled() || !driveConfigured()) {
+    throw new InputError('Google Drive chưa được cấu hình để lưu ảnh.', 503);
+  }
+  const { photo, bytes } = await preparePhoto(file);
+  let driveIds: Record<(typeof VARIANTS)[number], string> | undefined;
+  try {
+    const [original, preview, thumb] = await allocateDriveIds(3);
+    driveIds = { original, preview, thumb };
+    for (const variant of VARIANTS) {
+      const format = variant === 'original' ? photo.format : 'webp';
+      await uploadVerified(
+        driveIds[variant],
+        photo.id + '-' + variant + '.' + format,
+        'image/' + format,
+        bytes[variant],
+      );
+    }
+    await PhotoStorage.create({
+      _id: photo.id,
+      userId,
+      format: photo.format,
+      driveIds,
+      status: 'synced',
+      syncedAt: new Date(),
+    });
+    return photo;
+  } catch (error) {
+    if (driveIds) await Promise.allSettled(Object.values(driveIds).map(trashDriveFile));
+    if (error instanceof DriveOAuthError) {
+      console.error('Drive OAuth refresh failed', { status: error.status, code: error.code });
+      throw new InputError('Không thể xác thực Google Drive. Vui lòng liên hệ quản trị viên.', 503);
+    }
+    console.error('Photo upload to Drive failed', { type: error instanceof Error ? error.name : 'unknown' });
+    throw new InputError('Không thể lưu ảnh lên Google Drive. Vui lòng thử lại.', 502);
+  }
+}
+
 export async function deleteStoredPhoto(id: string) {
   await connectMongo();
   const result = await PhotoStorage.updateOne(
@@ -33,6 +73,10 @@ export async function deleteStoredPhoto(id: string) {
   );
   if (!result.matchedCount) {
     await removePhoto(id);
+    return;
+  }
+  if (process.env.VERCEL === '1') {
+    await syncOnePhoto(id);
     return;
   }
   // A deleted photo that has never been assigned remote IDs can be discarded locally.
@@ -59,13 +103,14 @@ export async function deleteStoredPhoto(id: string) {
     }
   }
 }
-export async function syncOnePhoto(): Promise<boolean> {
+export async function syncOnePhoto(deleteId?: string): Promise<boolean> {
   if (!driveConfigured()) return false;
   await connectMongo();
   const now = new Date(),
     leaseToken = randomUUID();
   const job: any = await PhotoStorage.findOneAndUpdate(
     {
+      ...(deleteId ? { _id: deleteId, deleteRequested: true } : {}),
       nextAttemptAt: { $lte: now },
       leaseUntil: { $lte: now },
       $or: [{ deleteRequested: true }, { status: { $in: ['pending', 'cleanup'] } }],
@@ -87,7 +132,7 @@ export async function syncOnePhoto(): Promise<boolean> {
         const id = job.driveIds?.[variant];
         if (id) await trashDriveFile(id);
       }
-      await removePhoto(job._id);
+      if (process.env.VERCEL !== '1') await removePhoto(job._id);
       await PhotoStorage.deleteOne(filter);
       return true;
     }
@@ -159,7 +204,7 @@ declare global {
   var __ourStoryPhotoSync: ReturnType<typeof setInterval> | undefined;
 }
 export function startPhotoSync() {
-  if (globalThis.__ourStoryPhotoSync || !driveConfigured()) return;
+  if (process.env.VERCEL === '1' || globalThis.__ourStoryPhotoSync || !driveConfigured()) return;
   let busy = false;
   async function tick() {
     if (busy) return;
